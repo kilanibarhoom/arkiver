@@ -30,7 +30,8 @@ final class ReelStore: ObservableObject {
         library = Self.read(from: fileURL) ?? .starter
         let cleaned = cleanUpLinks()
         let merged = removeDuplicates()
-        if cleaned || merged { persist() }
+        let separated = separateCategoriesByApp()
+        if cleaned || merged || separated { persist() }
     }
 
     /// Rewrites saved links into their clean form (/reel/CODE/ on Instagram) (older versions kept them as shared).
@@ -116,6 +117,30 @@ final class ReelStore: ObservableObject {
         return changed
     }
 
+    /// Keeps every reel in a category of its own app. Categories used to be shared by all apps
+    /// (and start out as Instagram's), so a TikTok video in "Funny" gets a TikTok "Funny" with the
+    /// same name, icon and color, created once per app and reused. Returns true if anything changed.
+    @discardableResult
+    private func separateCategoriesByApp() -> Bool {
+        var changed = false
+        for index in library.reels.indices {
+            let reel = library.reels[index]
+            guard let categoryID = reel.categoryID,
+                  let category = library.categories.first(where: { $0.id == categoryID }),
+                  category.platform != reel.platform else { continue }
+            let copy: ReelCategory
+            if let existing = library.categories.first(where: { $0.platform == reel.platform && $0.name == category.name }) {
+                copy = existing
+            } else {
+                copy = ReelCategory(name: category.name, icon: category.icon, color: category.color, platform: reel.platform)
+                library.categories.append(copy)
+            }
+            library.reels[index].categoryID = copy.id
+            changed = true
+        }
+        return changed
+    }
+
     /// Re-fetches captions and thumbnails for these reels, even ones that already have them
     /// (pull to refresh). Four at a time.
     @MainActor
@@ -157,6 +182,11 @@ final class ReelStore: ObservableObject {
 
     var categories: [ReelCategory] { library.categories }
 
+    /// One app's categories, in their saved order.
+    func categories(for platform: Platform) -> [ReelCategory] {
+        library.categories.filter { $0.platform == platform }
+    }
+
     /// A category's reels, newest first; only one app's when platform is given.
     func reels(in categoryID: UUID?, platform: Platform? = nil) -> [SavedReel] {
         library.reels
@@ -184,7 +214,8 @@ final class ReelStore: ObservableObject {
             library = fresh
             let cleaned = cleanUpLinks()
             let merged = removeDuplicates()
-            if cleaned || merged { persist() }
+            let separated = separateCategoriesByApp()
+            if cleaned || merged || separated { persist() }
         }
     }
 
@@ -206,6 +237,9 @@ final class ReelStore: ObservableObject {
     func save(url: URL, resolved: URL? = nil, categoryID: UUID?, note: String = "") -> (reel: SavedReel, outcome: SaveOutcome) {
         reload()
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Only a category of this link's own app; anything else saves to Unsorted.
+        let linkPlatform = Platform(url: resolved ?? url) ?? .instagram
+        let categoryID = category(id: categoryID)?.platform == linkPlatform ? categoryID : nil
         if let existing = existingReel(for: url, resolved: resolved),
            let index = library.reels.firstIndex(where: { $0.id == existing.id }) {
             let previous = library.reels[index].categoryID
@@ -252,12 +286,13 @@ final class ReelStore: ObservableObject {
     // MARK: Categories
 
     @discardableResult
-    func addCategory(name: String, icon: String, color: String) -> ReelCategory {
+    func addCategory(name: String, icon: String, color: String, platform: Platform) -> ReelCategory {
         reload()
         let category = ReelCategory(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             icon: icon,
-            color: color
+            color: color,
+            platform: platform
         )
         library.categories.append(category)
         persist()

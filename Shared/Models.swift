@@ -7,20 +7,26 @@ struct ReelCategory: Identifiable, Codable, Hashable {
     var icon: String
     /// Key into CategoryStyle.colors, e.g. "orange".
     var color: String
+    /// The app whose tab this category belongs to. Categories aren't shared between apps.
+    var platform: Platform
 
-    init(id: UUID = UUID(), name: String, icon: String, color: String) {
+    init(id: UUID = UUID(), name: String, icon: String, color: String, platform: Platform) {
         self.id = id
         self.name = name
         self.icon = icon
         self.color = color
+        self.platform = platform
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, icon, color, emoji }
+    private enum CodingKeys: String, CodingKey { case id, name, icon, color, emoji, platform }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
+        // Categories saved before they were per app were shared; they start out as Instagram's,
+        // and ReelStore gives the other apps their own copies of the ones their videos used.
+        platform = (try? c.decodeIfPresent(Platform.self, forKey: .platform)) ?? .instagram
         if let icon = try c.decodeIfPresent(String.self, forKey: .icon) {
             self.icon = icon
             color = try c.decodeIfPresent(String.self, forKey: .color) ?? "blue"
@@ -37,6 +43,7 @@ struct ReelCategory: Identifiable, Codable, Hashable {
         try c.encode(name, forKey: .name)
         try c.encode(icon, forKey: .icon)
         try c.encode(color, forKey: .color)
+        try c.encode(platform, forKey: .platform)
     }
 }
 
@@ -69,16 +76,18 @@ struct Library: Codable {
     var categories: [ReelCategory]
     var reels: [SavedReel]
 
-    static let starter = Library(
-        categories: [
-            ReelCategory(name: "Recipes", icon: "fork.knife", color: "orange"),
-            ReelCategory(name: "Workouts", icon: "dumbbell.fill", color: "green"),
-            ReelCategory(name: "Travel", icon: "airplane", color: "blue"),
-            ReelCategory(name: "Funny", icon: "face.smiling.inverse", color: "yellow"),
-            ReelCategory(name: "Learn", icon: "lightbulb.fill", color: "purple"),
-        ],
-        reels: []
-    )
+    /// A fresh install: the same starter categories in every app's tab.
+    static var starter: Library {
+        Library(categories: Platform.allCases.flatMap { platform in
+            [
+                ReelCategory(name: "Recipes", icon: "fork.knife", color: "orange", platform: platform),
+                ReelCategory(name: "Workouts", icon: "dumbbell.fill", color: "green", platform: platform),
+                ReelCategory(name: "Travel", icon: "airplane", color: "blue", platform: platform),
+                ReelCategory(name: "Funny", icon: "face.smiling.inverse", color: "yellow", platform: platform),
+                ReelCategory(name: "Learn", icon: "lightbulb.fill", color: "purple", platform: platform),
+            ]
+        }, reels: [])
+    }
 }
 
 /// The apps reels can be saved from. Each gets its own tab.
