@@ -1,4 +1,10 @@
-# Arkiver: a short-video organizer for iPhone
+<p align="center">
+  <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="128" alt="Arkiver app icon">
+</p>
+
+<h1 align="center">Arkiver</h1>
+
+<p align="center">A short-video organizer for iPhone</p>
 
 Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a category you made, and later watch your saved videos in a full-screen, swipeable player. Each app gets its own tab.
 
@@ -13,6 +19,14 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 - **Fast loading:** resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
 - **In-app Instagram sign-in:** some reels only expose their video to a signed-in session. You sign in on Instagram's own web page inside the app, and the app never handles your password.
 - **No duplicates:** every link shape of a post (`/reels/` vs `/p/`, `twitter.com` vs `x.com`, `m.tiktok.com/v/…`, short `vm.tiktok.com` / `fb.watch` / `/share/` links) is matched to one saved copy. Saving a post again shows a duplicate notice and, if you picked another category, moves it instead of copying it.
+
+## App icon
+
+| Light and dark mode | Tinted |
+|:---:|:---:|
+| <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="120" alt="Arkiver icon for light and dark mode"> | <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted.png" width="120" alt="Arkiver icon for the tinted home screen"> |
+
+The tinted version is grayscale on black; iOS colors it with the tint chosen on the home screen.
 
 ## How it works
 
