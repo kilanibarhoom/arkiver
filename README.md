@@ -9,7 +9,7 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 - **One tab per app:** Instagram, TikTok, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
 - **Share-sheet extension:** in any of the four apps tap *Share → Reels* and pick a category. The app is recognized from the link, and the video lands in its tab.
 - **Categories:** a card grid with a thumbnail peek, SF Symbol icons and colors, search, edit, delete, multi-select and move.
-- **Player:** full-screen vertical paging. Instagram videos play natively with autoplay and looping; TikTok, Facebook and X play in each app's official embed player.
+- **Player:** full-screen vertical paging. Instagram and TikTok videos play natively with autoplay and looping; Facebook and X videos play full screen through each app's embed player, and X text posts show as a card.
 - **Fast loading:** resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
 - **In-app Instagram sign-in:** some reels only expose their video to a signed-in session. You sign in on Instagram's own web page inside the app, and the app never handles your password.
 - **No duplicates:** every link shape of a post (`/reels/` vs `/p/`, `twitter.com` vs `x.com`, `m.tiktok.com/v/…`, short `vm.tiktok.com` / `fb.watch` / `/share/` links) is matched to one saved copy. Saving a post again shows a duplicate notice and, if you picked another category, moves it instead of copying it.
@@ -65,7 +65,8 @@ xcrun devicectl device install app --device <YOUR_DEVICE_UDID> \
 
 - Depends on Instagram's page structure, which can change without notice.
 - Some reels only play when signed in.
-- TikTok, Facebook and X videos play through those apps' embed players, which may refuse a video (embedding turned off, rate limits) or wait for a tap to start.
+- Depends on TikTok's video page structure: TikTok videos play from the video address on that public page.
+- Facebook and X videos play through those apps' embed players, which may refuse a video (embedding turned off) or wait for a tap to start.
 - Facebook often hides titles and thumbnails from signed-out requests, and X gives no thumbnail; those videos show the app's logo instead.
 - App logos are from [Simple Icons](https://simpleicons.org) (CC0); the brands are trademarks of their owners.
 
