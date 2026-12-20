@@ -1,17 +1,18 @@
-# Reels — an Instagram reel organizer for iPhone
+# Reels: a short-video organizer for iPhone
 
-Share an Instagram reel to the app, drop it into a category you made, and later watch your saved reels in a full-screen, swipeable, autoplaying player — without scrolling the Instagram feed.
+Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a category you made, and later watch your saved videos in a full-screen, swipeable player. Each app gets its own tab.
 
-> **Personal project.** It is not affiliated with or endorsed by Instagram/Meta, and it is not meant for the App Store. Use it for your own saved reels only.
+> **Personal project.** It is not affiliated with or endorsed by Instagram, Meta, TikTok or X, and it is not meant for the App Store. Use it for your own saved videos only.
 
 ## Features
 
-- **Share-sheet extension** — in Instagram tap *Share → Reels*, pick a category, done. The panel shows the reel's thumbnail.
-- **Categories** — card grid with a thumbnail peek, SF Symbol icons and colors, search, edit, delete, multi-select and move.
-- **Native reel player** — full-screen vertical paging, autoplay, looping, Instagram-style.
-- **Fast loading** — resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
-- **In-app Instagram sign-in** — some reels only expose their video to a signed-in session. You sign in on Instagram's own web page inside the app; the app never sees or types your password.
-- **Link cleanup** — `/reels/`, `/user/reel/`, `/share/` and `/p/` links are normalized and de-duplicated by shortcode.
+- **One tab per app:** Instagram, TikTok, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
+- **Share-sheet extension:** in any of the four apps tap *Share → Reels* and pick a category. The app is recognized from the link, and the video lands in its tab.
+- **Categories:** a card grid with a thumbnail peek, SF Symbol icons and colors, search, edit, delete, multi-select and move.
+- **Player:** full-screen vertical paging. Instagram and TikTok videos play natively with autoplay and looping; Facebook and X videos play full screen through each app's embed player, and X text posts show as a card.
+- **Fast loading:** resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
+- **In-app Instagram sign-in:** some reels only expose their video to a signed-in session. You sign in on Instagram's own web page inside the app, and the app never handles your password.
+- **No duplicates:** every link shape of a post (`/reels/` vs `/p/`, `twitter.com` vs `x.com`, `m.tiktok.com/v/…`, short `vm.tiktok.com` / `fb.watch` / `/share/` links) is matched to one saved copy. Saving a post again shows a duplicate notice and, if you picked another category, moves it instead of copying it.
 
 ## How it works
 
@@ -24,19 +25,19 @@ Share an Instagram reel to the app, drop it into a category you made, and later 
 
 The app and the extension exchange data through an App Group (`library.json` plus cached thumbnails).
 
-Video URLs are read from Instagram's **public** reel and embed pages, plus the full reel page using your own in-app web session. The app does **not** use Instagram's private API.
+Video URLs are read from Instagram's **public** reel and embed pages, plus the full reel page using your own in-app web session. The app does not use Instagram's private API.
 
 ## Requirements
 
-- Xcode 16+, iOS 17+ device (or simulator)
+- Xcode with an iOS 17 SDK or newer, and an iOS 17+ device or simulator
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - An Apple Developer team. App Groups are unreliable on free personal teams, and free installs expire after 7 days.
 
 ## Build and run
 
 1. Edit `project.yml` and set your own values:
-   - `DEVELOPMENT_TEAM` — your team ID
-   - the bundle ID and App Group ID (`dev.reelorganizer…` / `group.dev.reelorganizer.shared`) to something unique to you. The App Group string is also referenced in the code and entitlements, so search the repo for it.
+   - `DEVELOPMENT_TEAM`: your team ID
+   - the bundle ID and App Group ID (`dev.reelorganizer…` and `group.dev.reelorganizer.shared`) to something unique to you. The App Group string also appears in the code and entitlements, so search the repo for it.
 2. Generate the project and open it:
    ```bash
    xcodegen generate
@@ -64,6 +65,10 @@ xcrun devicectl device install app --device <YOUR_DEVICE_UDID> \
 
 - Depends on Instagram's page structure, which can change without notice.
 - Some reels only play when signed in.
+- Depends on TikTok's video page structure: TikTok videos play from the video address on that public page.
+- Facebook and X videos play through those apps' embed players, which may refuse a video (embedding turned off) or wait for a tap to start.
+- Facebook often hides titles and thumbnails from signed-out requests, and X gives no thumbnail; those videos show the app's logo instead.
+- App logos are from [Simple Icons](https://simpleicons.org) (CC0); the brands are trademarks of their owners.
 
 ## License
 

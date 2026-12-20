@@ -52,6 +52,9 @@ struct SavedReel: Identifiable, Codable, Hashable {
     /// True once a thumbnail has been saved for this reel.
     var hasThumbnail: Bool?
 
+    /// Which app the link is from. Older saves are all Instagram.
+    var platform: Platform { Platform(url: url) ?? .instagram }
+
     /// What to show as the reel's name: your note, else the caption, else the reel ID.
     var displayTitle: String {
         if !note.isEmpty { return note }
@@ -76,6 +79,38 @@ struct Library: Codable {
     )
 }
 
+/// The apps reels can be saved from. Each gets its own tab.
+enum Platform: String, CaseIterable, Identifiable, Codable {
+    case instagram, tiktok, facebook, x
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .instagram: "Instagram"
+        case .tiktok: "TikTok"
+        case .facebook: "Facebook"
+        case .x: "X"
+        }
+    }
+
+    /// Image name in Logos.xcassets (template images, tinted by the view).
+    var logo: String { "logo-\(rawValue)" }
+
+    /// Which app a link belongs to, from its host; nil for any other site.
+    init?(url: URL) {
+        guard let host = url.host?.lowercased() else { return nil }
+        func matches(_ domains: [String]) -> Bool {
+            domains.contains { host == $0 || host.hasSuffix("." + $0) }
+        }
+        if matches(["instagram.com"]) { self = .instagram }
+        else if matches(["tiktok.com"]) { self = .tiktok }
+        else if matches(["facebook.com", "fb.watch", "fb.com"]) { self = .facebook }
+        else if matches(["x.com", "twitter.com"]) { self = .x }
+        else { return nil }
+    }
+}
+
 enum ReelLink {
     /// Finds the first http(s) link in shared text, e.g. "Check this out https://www.instagram.com/reel/abc/?igsh=xyz".
     static func firstURL(in text: String) -> URL? {
@@ -86,11 +121,10 @@ enum ReelLink {
             .first { $0.scheme == "http" || $0.scheme == "https" }
     }
 
-    /// Drops tracking parameters (igsh, utm_…) and the fragment so the same reel shared twice matches.
     /// The post's shortcode and kind ("reel" or "p") from any Instagram link shape:
     /// /reel/CODE, /reels/CODE, /tv/CODE, /p/CODE, or /username/reel/CODE.
     static func shortcode(in url: URL) -> (kind: String, code: String)? {
-        guard url.host?.hasSuffix("instagram.com") == true else { return nil }
+        guard Platform(url: url) == .instagram else { return nil }
         let parts = url.pathComponents.filter { $0 != "/" }
         for (index, part) in parts.enumerated() where ["reel", "reels", "tv", "p"].contains(part) && index + 1 < parts.count {
             let code = parts[index + 1]
@@ -100,6 +134,61 @@ enum ReelLink {
         return nil
     }
 
+    /// The numeric video or post ID in a TikTok, Facebook or X link, with the clean link built from it.
+    /// nil for short links (vm.tiktok.com/…, fb.watch/…, facebook.com/share/…) until they're resolved.
+    static func post(in url: URL) -> (id: String, clean: URL)? {
+        guard let platform = Platform(url: url), platform != .instagram else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        // X's earliest posts have short IDs (/jack/status/20); TikTok and Facebook IDs are long.
+        let minDigits = platform == .x ? 1 : 5
+        func number(after keys: [String]) -> (index: Int, id: String)? {
+            for (index, part) in parts.enumerated() where keys.contains(part) && index + 1 < parts.count {
+                let id = parts[index + 1].replacingOccurrences(of: ".html", with: "")
+                if id.count >= minDigits, id.allSatisfy(\.isNumber) { return (index, id) }
+            }
+            return nil
+        }
+        switch platform {
+        case .tiktok:
+            // /@user/video/ID, /@user/photo/ID, or the mobile /v/ID.html
+            if let found = number(after: ["video", "photo"]) {
+                let user = found.index > 0 && parts[found.index - 1].hasPrefix("@") ? parts[found.index - 1] : "@"
+                return (found.id, URL(string: "https://www.tiktok.com/\(user)/\(parts[found.index])/\(found.id)")!)
+            }
+            if let found = number(after: ["v"]) {
+                return (found.id, URL(string: "https://www.tiktok.com/@/video/\(found.id)")!)
+            }
+        case .x:
+            // /user/status/ID (maybe followed by /photo/1 or /video/1), or /i/status/ID
+            if let found = number(after: ["status", "statuses"]) {
+                let user = found.index > 0 ? parts[found.index - 1] : "i"
+                return (found.id, URL(string: "https://x.com/\(user)/status/\(found.id)")!)
+            }
+        case .facebook:
+            if let found = number(after: ["reel"]) {
+                return (found.id, URL(string: "https://www.facebook.com/reel/\(found.id)/")!)
+            }
+            if let found = number(after: ["videos"]) {
+                let owner = found.index > 0 ? parts[found.index - 1] + "/" : ""
+                return (found.id, URL(string: "https://www.facebook.com/\(owner)videos/\(found.id)/")!)
+            }
+            // /watch/?v=ID
+            if parts.first == "watch",
+               let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value,
+               id.count >= 5, id.allSatisfy(\.isNumber) {
+                return (id, URL(string: "https://www.facebook.com/watch/?v=\(id)")!)
+            }
+        case .instagram:
+            break
+        }
+        return nil
+    }
+
+    /// True when the link names one specific post (rather than a short link that still has to be followed).
+    static func hasPostID(_ url: URL) -> Bool {
+        shortcode(in: url) != nil || post(in: url) != nil
+    }
+
     /// One clean form per post, e.g. https://www.instagram.com/reel/CODE/ — the only shape
     /// Instagram's embed page accepts (/reels/…, /username/reel/… and /share/… give "link may be broken").
     static func normalized(_ url: URL) -> URL {
@@ -107,6 +196,7 @@ enum ReelLink {
            let clean = URL(string: "https://www.instagram.com/\(found.kind)/\(found.code)/") {
             return clean
         }
+        if let found = post(in: url) { return found.clean }
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         parts.query = nil
         parts.fragment = nil
@@ -116,13 +206,40 @@ enum ReelLink {
     }
 
     /// What makes two links the same post: its shortcode (/p/CODE and /reel/CODE are the same post),
-    /// or the cleaned-up link when there's no code (e.g. a /share/ link not yet resolved).
+    /// the app plus numeric ID elsewhere, or the cleaned-up link when there's no ID yet (an unresolved short link).
     static func identity(of url: URL) -> String {
-        shortcode(in: url)?.code ?? normalized(url).absoluteString
+        if let code = shortcode(in: url)?.code { return code }
+        if let found = post(in: url), let platform = Platform(url: url) { return "\(platform.rawValue):\(found.id)" }
+        return normalized(url).absoluteString
     }
 
-    /// A short label like "Reel · DAbc123" for list rows.
+    /// The app's own embeddable player for a TikTok, Facebook or X post.
+    static func embedURL(for url: URL) -> URL? {
+        guard let platform = Platform(url: url), let found = post(in: url) else { return nil }
+        switch platform {
+        case .tiktok:
+            return URL(string: "https://www.tiktok.com/player/v1/\(found.id)?autoplay=1&loop=1&rel=0&description=1&music_info=1")
+        case .x:
+            return URL(string: "https://platform.twitter.com/embed/Tweet.html?id=\(found.id)&theme=dark&dnt=true")
+        case .facebook:
+            var parts = URLComponents(string: "https://www.facebook.com/plugins/video.php")!
+            parts.queryItems = [
+                URLQueryItem(name: "href", value: found.clean.absoluteString),
+                URLQueryItem(name: "show_text", value: "false"),
+                URLQueryItem(name: "autoplay", value: "true"),
+            ]
+            return parts.url
+        case .instagram:
+            return nil
+        }
+    }
+
+    /// A short label like "Reel · DAbc123" or "TikTok · 7351…" for list rows.
     static func label(for url: URL) -> String {
+        if let platform = Platform(url: url), platform != .instagram {
+            if let found = post(in: url) { return "\(platform.name) · \(found.id)" }
+            return platform.name
+        }
         let pieces = url.pathComponents.filter { $0 != "/" }
         if let kindIndex = pieces.firstIndex(where: { ["reel", "reels", "p", "tv"].contains($0) }),
            kindIndex + 1 < pieces.count {

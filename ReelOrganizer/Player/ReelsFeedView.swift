@@ -165,9 +165,22 @@ private struct ReelPage: View {
                     }
                 }
             case .web(let page):
-                // Signed in and the video file couldn't be read: Instagram's own player for the full reel page.
-                InstagramWebView(url: page)
-                    .padding(.vertical, 90)
+                // The app's own player page: TikTok/Facebook/X embeds, or Instagram's page when its video couldn't be read.
+                // Only the reel on screen gets a live page, so embeds don't all play at once.
+                if isActive {
+                    if current.platform == .instagram {
+                        InstagramWebView(url: page)
+                            .padding(.vertical, 90)
+                    } else {
+                        // Full screen: videos sit under the buttons like Instagram reels; X cards space themselves.
+                        EmbedWebView(source: current.platform == .tiktok ? .videoPage(page) : .embed(page))
+                            .ignoresSafeArea()
+                    }
+                } else {
+                    Color.clear
+                        .overlay { ReelThumbnail(reel: current).blur(radius: 12).opacity(0.6) }
+                        .clipped()
+                }
             case .needsSignIn(let page):
                 UnavailableCard(reel: current, signIn: { showingSignIn = true }, openInInstagram: { openURL(page) })
             }
@@ -236,6 +249,30 @@ private struct ReelPage: View {
 
     private func load() async {
         guard state == .loading else { return }
+        if current.platform != .instagram {
+            // Follow a short link once so the embed has a post ID, then use the app's own embed player.
+            var link = current.url
+            if !ReelLink.hasPostID(link), let resolved = await ReelMetadataFetcher.resolve(link) {
+                link = resolved
+                var fixed = current
+                fixed.url = resolved
+                store.update(fixed)
+            }
+            if current.platform == .tiktok {
+                // Native player with the video file from TikTok's page; its web page if that fails.
+                if case .video(let url)? = await VideoResolver.shared.media(for: current, signedIn: false) {
+                    debugVideoTag = String(url.lastPathComponent.prefix(10))
+                    player.load(VideoResolver.shared.asset(for: url), muted: muted)
+                    state = .video
+                } else {
+                    state = .web(ReelLink.normalized(link))
+                }
+                return
+            }
+            // Facebook and X use their embed players.
+            state = .web(ReelLink.embedURL(for: link) ?? link)
+            return
+        }
         // Save the clean /reel/CODE/ link if this one was a /share/ link or another shape.
         let page = await VideoResolver.shared.canonicalURL(for: current)
         if page != current.url, ReelLink.shortcode(in: page) != nil {
@@ -264,7 +301,11 @@ private struct ReelPage: View {
         player.stop()
         guard !retried else {
             let page = ReelLink.normalized(current.url)
-            state = session.isSignedIn ? .web(page) : .needsSignIn(page)
+            if current.platform != .instagram {
+                state = .web(page)  // TikTok's own page
+            } else {
+                state = session.isSignedIn ? .web(page) : .needsSignIn(page)
+            }
             return
         }
         retried = true
@@ -311,7 +352,7 @@ private struct ReelPage: View {
             }
             Button { editing = true } label: { SideIcon(systemName: "square.and.pencil", label: "Note") }
             ShareLink(item: current.url) { SideIcon(systemName: "paperplane", label: "Share") }
-            Button { openURL(current.url) } label: { SideIcon(systemName: "arrow.up.forward.app", label: "Instagram") }
+            Button { openURL(current.url) } label: { SideIcon(systemName: "arrow.up.forward.app", label: current.platform.name) }
             Button { confirmingDelete = true } label: { SideIcon(systemName: "trash", label: "Delete") }
         }
         .padding(.trailing, 12)
