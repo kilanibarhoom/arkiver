@@ -1,4 +1,4 @@
-# Reels: a short-video organizer for iPhone
+# Arkiver: a short-video organizer for iPhone
 
 Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a category you made, and later watch your saved videos in a full-screen, swipeable player. Each app gets its own tab.
 
@@ -7,7 +7,7 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 ## Features
 
 - **One tab per app:** Instagram, TikTok, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
-- **Share-sheet extension:** in any of the four apps tap *Share → Reels* and pick a category. The app is recognized from the link, and the video lands in its tab.
+- **Share-sheet extension:** in any of the four apps tap *Share → Arkiver* and pick a category. The app is recognized from the link, and the video lands in its tab.
 - **Categories:** a card grid with a thumbnail peek, SF Symbol icons and colors, search, edit, delete, multi-select and move.
 - **Player:** full-screen vertical paging. Instagram and TikTok videos play natively with autoplay and looping; Facebook and X videos play full screen through each app's embed player, and X text posts show as a card.
 - **Fast loading:** resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
@@ -18,7 +18,7 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 
 | Piece | Role |
 |---|---|
-| `ReelOrganizer/` | The app: home, category grid, player, Instagram sign-in web view |
+| `Arkiver/` | The app: home, category grid, player, Instagram sign-in web view |
 | `ShareExtension/` | The share-sheet panel |
 | `Shared/` | Models, JSON store, link normalization, page parsing (used by both targets) |
 | `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec; the `.xcodeproj` is generated from it |
@@ -41,19 +41,19 @@ Video URLs are read from Instagram's **public** reel and embed pages, plus the f
 2. Generate the project and open it:
    ```bash
    xcodegen generate
-   open ReelOrganizer.xcodeproj
+   open Arkiver.xcodeproj
    ```
 3. Pick your iPhone and press Run. Allow the developer under *Settings → General → VPN & Device Management* the first time.
-4. In Instagram open a reel → *Share* → scroll the app row → *More* → enable **Reels**.
+4. In Instagram open a reel → *Share* → scroll the app row → *More* → enable **Arkiver**.
 5. Open the app, tap the account menu and sign in to Instagram so every reel can play.
 
 Command-line install:
 
 ```bash
-xcodebuild -project ReelOrganizer.xcodeproj -scheme ReelOrganizer -configuration Debug \
+xcodebuild -project Arkiver.xcodeproj -scheme Arkiver -configuration Debug \
   -destination 'id=<YOUR_DEVICE_UDID>' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device <YOUR_DEVICE_UDID> \
-  build/device/Build/Products/Debug-iphoneos/ReelOrganizer.app
+  build/device/Build/Products/Debug-iphoneos/Arkiver.app
 ```
 
 ## Debugging

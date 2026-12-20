@@ -2,7 +2,7 @@ import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Entry point when you tap Share → Reels in Instagram, TikTok, Facebook or X (or Safari with one of their links).
+/// Entry point when you tap Share → Arkiver in Instagram, TikTok, Facebook or X (or Safari with one of their links).
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 

@@ -1,4 +1,4 @@
-# Project instructions
+# Project instructions (Arkiver)
 
 ## Git
 - Never add a `Co-Authored-By: Claude ...` trailer (or any Claude/Anthropic attribution) to commit messages. The user is the only author.
