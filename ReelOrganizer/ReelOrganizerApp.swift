@@ -8,7 +8,7 @@ struct ReelOrganizerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootTabs()
                 .environmentObject(store)
                 .environmentObject(session)
                 .task { await refreshAll() }

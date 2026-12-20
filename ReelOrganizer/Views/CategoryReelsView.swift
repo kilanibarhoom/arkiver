@@ -6,6 +6,7 @@ struct CategoryReelsView: View {
     @EnvironmentObject private var session: InstagramSession
     @Environment(\.dismiss) private var dismiss
     let categoryID: UUID?
+    let platform: Platform
     @State private var playing: SavedReel?
     @State private var editingReel: SavedReel?
     @State private var editingCategory: ReelCategory?
@@ -17,14 +18,14 @@ struct CategoryReelsView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
     var body: some View {
-        let reels = store.reels(in: categoryID)
+        let reels = store.reels(in: categoryID, platform: platform)
         let style = store.style(for: categoryID)
         ScrollView {
             if reels.isEmpty {
                 ContentUnavailableView(
                     "Nothing here yet",
                     systemImage: "film.stack",
-                    description: Text("Share a reel from Instagram and pick this category.")
+                    description: Text("Share a video from \(platform.name) and pick this category.")
                 )
                 .padding(.top, 80)
             }
@@ -50,6 +51,7 @@ struct CategoryReelsView: View {
                 HStack(spacing: 8) {
                     CategoryBadge(icon: style.icon, color: style.color, size: 24)
                     Text(style.name).font(.headline)
+                    PlatformLogo(platform: platform, size: 16)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -95,7 +97,7 @@ struct CategoryReelsView: View {
                 selecting = false
             }
         } message: {
-            Text("They'll be removed from this app. Nothing changes on Instagram.")
+            Text("They'll be removed from this app. Nothing changes on \(platform.name).")
         }
     }
 
@@ -103,7 +105,7 @@ struct CategoryReelsView: View {
     /// and forget remembered video lookups so stuck reels are tried again.
     private func refresh() async {
         store.reload()
-        let reels = store.reels(in: categoryID)
+        let reels = store.reels(in: categoryID, platform: platform)
         VideoResolver.shared.refresh(reels)
         await session.refresh()
         let cookies = await session.instagramCookies()
@@ -123,7 +125,7 @@ struct CategoryReelsView: View {
             if let category = store.category(id: categoryID) {
                 Button { editingCategory = category } label: { Label("Edit name, icon & color", systemImage: "pencil") }
             }
-            if !store.reels(in: categoryID).isEmpty {
+            if !store.reels(in: categoryID, platform: platform).isEmpty {
                 Button { selecting = true } label: { Label("Select reels to remove", systemImage: "checkmark.circle") }
             }
             if let category = store.category(id: categoryID) {
@@ -148,7 +150,7 @@ struct CategoryReelsView: View {
             Menu {
                 ForEach(store.categories) { category in
                     Button {
-                        for reel in store.reels(in: categoryID) where selected.contains(reel.id) {
+                        for reel in store.reels(in: categoryID, platform: platform) where selected.contains(reel.id) {
                             store.move(reel, to: category.id)
                         }
                         selected.removeAll()
@@ -235,9 +237,8 @@ struct ReelThumbnail: View {
         if let file = store.thumbnailFile(for: current), let image = UIImage(contentsOfFile: file.path) {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
-            Image(systemName: "play.rectangle.fill")
-                .font(.title)
-                .foregroundStyle(.pink.opacity(0.8))
+            // No thumbnail (yet): X never gives one, Facebook often doesn't.
+            PlatformLogo(platform: current.platform, size: 30, color: .secondary)
         }
     }
 }
@@ -259,7 +260,7 @@ struct ReelActions: View {
         } label: {
             Label("Move to…", systemImage: "folder")
         }
-        Button { openURL(reel.url) } label: { Label("Open in Instagram app", systemImage: "arrow.up.forward.app") }
+        Button { openURL(reel.url) } label: { Label("Open in \(reel.platform.name) app", systemImage: "arrow.up.forward.app") }
         Button { UIPasteboard.general.url = reel.url } label: { Label("Copy link", systemImage: "doc.on.doc") }
         Button(role: .destructive) { store.delete(reel) } label: { Label("Delete", systemImage: "trash") }
     }

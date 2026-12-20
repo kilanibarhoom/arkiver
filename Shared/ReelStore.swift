@@ -28,10 +28,12 @@ final class ReelStore: ObservableObject {
         thumbnailsDir = fileURL.deletingLastPathComponent().appendingPathComponent("Thumbnails", isDirectory: true)
         try? FileManager.default.createDirectory(at: thumbnailsDir, withIntermediateDirectories: true)
         library = Self.read(from: fileURL) ?? .starter
-        if cleanUpLinks() { persist() }
+        let cleaned = cleanUpLinks()
+        let merged = removeDuplicates()
+        if cleaned || merged { persist() }
     }
 
-    /// Rewrites saved links into the clean /reel/CODE/ form (older versions kept them as shared).
+    /// Rewrites saved links into their clean form (/reel/CODE/ on Instagram) (older versions kept them as shared).
     /// Returns true if anything changed.
     @discardableResult
     private func cleanUpLinks() -> Bool {
@@ -73,8 +75,7 @@ final class ReelStore: ObservableObject {
     /// A /share/ link only reveals which post it is once resolved. If that post was already saved,
     /// keep the older entry (with its thumbnail), take the newer category choice and note, and drop the copy.
     private func mergeDuplicate(of reelID: UUID) {
-        guard let newIndex = library.reels.firstIndex(where: { $0.id == reelID }),
-              ReelLink.shortcode(in: library.reels[newIndex].url) != nil else { return }
+        guard let newIndex = library.reels.firstIndex(where: { $0.id == reelID }) else { return }
         let key = ReelLink.identity(of: library.reels[newIndex].url)
         guard let oldIndex = library.reels.firstIndex(where: { $0.id != reelID && ReelLink.identity(of: $0.url) == key })
         else { return }
@@ -93,6 +94,25 @@ final class ReelStore: ObservableObject {
             try? FileManager.default.removeItem(at: thumbnailsDir.appendingPathComponent("\(newer.id.uuidString).jpg"))
         }
         library.reels.remove(at: newIndex)
+    }
+
+    /// Merges any reels that turn out to be the same post (e.g. saved by an older version, or two short
+    /// links that resolved to one post), keeping the oldest entry. Returns true if anything changed.
+    @discardableResult
+    private func removeDuplicates() -> Bool {
+        var changed = false
+        var seen = Set<String>()
+        // Newest last, so each newer copy is folded into the older one already seen.
+        for reel in library.reels.sorted(by: { $0.dateAdded < $1.dateAdded }) {
+            let key = ReelLink.identity(of: reel.url)
+            if seen.contains(key) {
+                mergeDuplicate(of: reel.id)
+                changed = true
+            } else {
+                seen.insert(key)
+            }
+        }
+        return changed
     }
 
     /// Re-fetches captions and thumbnails for these reels, even ones that already have them
@@ -136,51 +156,78 @@ final class ReelStore: ObservableObject {
 
     var categories: [ReelCategory] { library.categories }
 
-    func reels(in categoryID: UUID?) -> [SavedReel] {
+    /// A category's reels, newest first; only one app's when platform is given.
+    func reels(in categoryID: UUID?, platform: Platform? = nil) -> [SavedReel] {
         library.reels
-            .filter { $0.categoryID == categoryID }
+            .filter { $0.categoryID == categoryID && (platform == nil || $0.platform == platform) }
             .sorted { $0.dateAdded > $1.dateAdded }
     }
 
-    func count(in categoryID: UUID?) -> Int {
-        library.reels.filter { $0.categoryID == categoryID }.count
+    func count(in categoryID: UUID?, platform: Platform? = nil) -> Int {
+        library.reels.filter { $0.categoryID == categoryID && (platform == nil || $0.platform == platform) }.count
     }
 
     func category(id: UUID?) -> ReelCategory? {
         library.categories.first { $0.id == id }
     }
 
-    func existingReel(for url: URL) -> SavedReel? {
-        let key = ReelLink.identity(of: url)
-        return library.reels.first { ReelLink.identity(of: $0.url) == key }
+    /// The saved reel for this post, matching any link shape (and the resolved address of a short link, if known).
+    func existingReel(for url: URL, resolved: URL? = nil) -> SavedReel? {
+        let keys = Set([url, resolved].compactMap { $0 }.map { ReelLink.identity(of: $0) })
+        return library.reels.first { keys.contains(ReelLink.identity(of: $0.url)) }
     }
 
     /// Picks up changes the share extension made while the app was in the background.
     func reload() {
         if let fresh = Self.read(from: fileURL) {
             library = fresh
-            if cleanUpLinks() { persist() }
+            let cleaned = cleanUpLinks()
+            let merged = removeDuplicates()
+            if cleaned || merged { persist() }
         }
     }
 
     // MARK: Reels
 
-    /// Saves a reel, or moves it if the same link is already saved. Returns the stored reel.
+    /// What saving did. A post is only ever stored once per app: saving it again never adds a copy.
+    enum SaveOutcome: Equatable {
+        /// A new reel.
+        case added
+        /// Already saved in this category: nothing changed (a new note is still kept).
+        case alreadyInCategory
+        /// Already saved in another category: moved here instead of copied.
+        case moved(from: UUID?)
+    }
+
+    /// Saves a reel, or, if the post is already saved under any link shape, keeps the one copy
+    /// and moves it to the chosen category. `resolved` is a short link's real address, when known.
     @discardableResult
-    func save(url: URL, categoryID: UUID?, note: String = "") -> SavedReel {
+    func save(url: URL, resolved: URL? = nil, categoryID: UUID?, note: String = "") -> (reel: SavedReel, outcome: SaveOutcome) {
         reload()
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let existing = existingReel(for: url),
+        if let existing = existingReel(for: url, resolved: resolved),
            let index = library.reels.firstIndex(where: { $0.id == existing.id }) {
+            let previous = library.reels[index].categoryID
             library.reels[index].categoryID = categoryID
             if !trimmedNote.isEmpty { library.reels[index].note = trimmedNote }
+            if let resolved, !ReelLink.hasPostID(library.reels[index].url) { library.reels[index].url = ReelLink.normalized(resolved) }
             persist()
-            return library.reels[index]
+            return (library.reels[index], previous == categoryID ? .alreadyInCategory : .moved(from: previous))
         }
-        let reel = SavedReel(url: ReelLink.normalized(url), note: trimmedNote, categoryID: categoryID)
+        let reel = SavedReel(url: ReelLink.normalized(resolved ?? url), note: trimmedNote, categoryID: categoryID)
         library.reels.append(reel)
         persist()
-        return reel
+        return (reel, .added)
+    }
+
+    /// A short sentence for the save confirmation.
+    func message(for outcome: SaveOutcome, categoryID: UUID?, platform: Platform) -> String {
+        let name = category(id: categoryID)?.name ?? "Unsorted"
+        switch outcome {
+        case .added: return "Saved to \(name) in \(platform.name)"
+        case .alreadyInCategory: return "Duplicate: already saved in \(name)"
+        case .moved(let from): return "Duplicate: moved from \(category(id: from)?.name ?? "Unsorted") to \(name)"
+        }
     }
 
     func update(_ reel: SavedReel) {

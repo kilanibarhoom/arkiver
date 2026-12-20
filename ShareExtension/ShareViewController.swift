@@ -2,7 +2,7 @@ import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Entry point when you tap Share → Reels in Instagram (or Safari, etc.).
+/// Entry point when you tap Share → Reels in Instagram, TikTok, Facebook or X (or Safari with one of their links).
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 
@@ -70,6 +70,8 @@ struct ShareView: View {
     @StateObject private var store = ReelStore()
     @State private var note = ""
     @State private var savedTo: String?
+    @State private var savedWasDuplicate = false
+    @State private var saving = false
     @State private var showingNewCategory = false
 
     var body: some View {
@@ -77,20 +79,23 @@ struct ShareView: View {
             Group {
                 if model.loading {
                     ProgressView()
-                } else if let url = model.url {
-                    picker(for: url)
+                } else if let url = model.url, let platform = Platform(url: url) {
+                    picker(for: url, platform: platform)
+                } else if model.url != nil {
+                    ContentUnavailableView("Not a supported link", systemImage: "link.badge.plus",
+                                           description: Text("Only Instagram, TikTok, Facebook and X links can be saved."))
                 } else {
                     ContentUnavailableView("No link found", systemImage: "link.badge.plus",
-                                           description: Text("Share a reel or post link to save it."))
+                                           description: Text("Share a video from Instagram, TikTok, Facebook or X to save it."))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle("Save reel")
+            .navigationTitle(model.url.flatMap { Platform(url: $0) }.map { "Save to \($0.name)" } ?? "Save reel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.finish() } }
             }
-            .overlay { if let savedTo { SavedBadge(text: savedTo) } }
+            .overlay { if let savedTo { SavedBadge(text: savedTo, isDuplicate: savedWasDuplicate) } }
             .sheet(isPresented: $showingNewCategory) {
                 CategoryEditor(title: "New category") { name, icon, color in
                     let category = store.addCategory(name: name, icon: icon, color: color)
@@ -100,7 +105,7 @@ struct ShareView: View {
         }
     }
 
-    private func picker(for url: URL) -> some View {
+    private func picker(for url: URL, platform: Platform) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
@@ -110,12 +115,19 @@ struct ShareView: View {
                         } else if !model.metadataDone {
                             ProgressView()
                         } else {
-                            Image(systemName: "play.rectangle.fill").foregroundStyle(.pink).font(.title2)
+                            PlatformLogo(platform: platform, size: 28)
                         }
                     }
                     .frame(width: 60, height: 80)
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(alignment: .bottomTrailing) {
+                        // Which tab it will land in.
+                        PlatformLogo(platform: platform, size: 14)
+                            .padding(5)
+                            .background(.regularMaterial, in: Circle())
+                            .offset(x: 6, y: 6)
+                    }
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(model.metadata?.title ?? ReelLink.label(for: url))
@@ -124,9 +136,10 @@ struct ShareView: View {
                         Text(ReelLink.label(for: url)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if let existing = store.existingReel(for: url) {
+                if let existing = store.existingReel(for: url, resolved: model.metadata?.canonicalURL) {
                     let name = store.category(id: existing.categoryID)?.name ?? "Unsorted"
-                    Text("Already saved in \(name). Pick a category to move it.")
+                    Label("Duplicate: already saved in \(name). Picking another category moves it; it's never saved twice.",
+                          systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote).foregroundStyle(.orange)
                 }
                 TextField("Add a note (optional)", text: $note)
@@ -134,7 +147,7 @@ struct ShareView: View {
                 Text("Pick a category").font(.headline)
                 CategoryGrid(
                     categories: store.categories,
-                    selectedID: store.existingReel(for: url)?.categoryID,
+                    selectedID: store.existingReel(for: url, resolved: model.metadata?.canonicalURL)?.categoryID,
                     onPick: { save(url, to: $0) },
                     onNew: { showingNewCategory = true }
                 )
@@ -144,15 +157,21 @@ struct ShareView: View {
     }
 
     private func save(_ url: URL, to category: ReelCategory) {
-        let reel = store.save(url: url, categoryID: category.id, note: note)
-        withAnimation { savedTo = "Saved to \(category.name)" }
+        guard !saving else { return }
+        saving = true
         Task { @MainActor in
-            // Give the thumbnail a moment to arrive; if it doesn't, the app fetches it later.
-            for _ in 0..<15 where !model.metadataDone {
+            // Wait briefly for the link check: a short link's real address shows whether it's a duplicate.
+            for _ in 0..<30 where !model.metadataDone {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            if let metadata = model.metadata { store.apply(metadata, to: reel.id) }
-            try? await Task.sleep(for: .milliseconds(500))
+            let result = store.save(url: url, resolved: model.metadata?.canonicalURL, categoryID: category.id, note: note)
+            if let metadata = model.metadata { store.apply(metadata, to: result.reel.id) }
+            withAnimation {
+                savedWasDuplicate = result.outcome != .added
+                savedTo = store.message(for: result.outcome, categoryID: category.id, platform: result.reel.platform)
+            }
+            // A duplicate notice stays up a little longer so it can be read.
+            try? await Task.sleep(for: .milliseconds(result.outcome == .added ? 700 : 1800))
             model.finish()
         }
     }
@@ -160,10 +179,13 @@ struct ShareView: View {
 
 private struct SavedBadge: View {
     let text: String
+    var isDuplicate = false
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(.green)
-            Text(text).font(.headline)
+            Image(systemName: isDuplicate ? "doc.on.doc.fill" : "checkmark.circle.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(isDuplicate ? .orange : .green)
+            Text(text).font(.headline).multilineTextAlignment(.center)
         }
         .padding(28)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))

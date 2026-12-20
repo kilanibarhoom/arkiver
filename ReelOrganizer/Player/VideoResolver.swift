@@ -62,13 +62,15 @@ final class VideoResolver {
 
     private func key(_ reel: SavedReel) -> String { ReelLink.identity(of: reel.url) }
 
-    /// When Instagram's CDN link stops working: its `oe` parameter is a hex Unix time.
-    /// Keep a 15-minute margin; links without one are kept for 20 minutes.
+    /// When a CDN link stops working: Instagram's `oe` parameter is a hex Unix time, TikTok's
+    /// `expire` a decimal one. Keep a 15-minute margin; links without one are kept for 20 minutes.
     private static func expiry(of url: URL) -> Date {
-        let oe = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "oe" }?.value
-        if let oe, let seconds = UInt64(oe, radix: 16) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let oe = items.first(where: { $0.name == "oe" })?.value, let seconds = UInt64(oe, radix: 16) {
             return Date(timeIntervalSince1970: TimeInterval(seconds)).addingTimeInterval(-15 * 60)
+        }
+        if let expire = items.first(where: { $0.name == "expire" })?.value, let seconds = TimeInterval(expire) {
+            return Date(timeIntervalSince1970: seconds).addingTimeInterval(-15 * 60)
         }
         return Date().addingTimeInterval(20 * 60)
     }
@@ -89,6 +91,8 @@ final class VideoResolver {
     /// Looks up these reels' videos in the background and starts buffering them,
     /// three at a time, in the order given (put the reels about to be seen first).
     func prefetch(_ reels: [SavedReel], signedIn: Bool) {
+        // Only Instagram videos are read directly; the other apps play in their own embed page.
+        let reels = reels.filter { $0.platform == .instagram || $0.platform == .tiktok }
         let ids = Set(reels.map(\.id))
         prefetchQueue.removeAll { ids.contains($0.reel.id) }
         prefetchQueue.insert(contentsOf: reels.map { ($0, signedIn) }, at: 0)
@@ -111,7 +115,13 @@ final class VideoResolver {
     /// A shared asset per video, so a prefetched one is already warmed up when played.
     func asset(for url: URL) -> AVURLAsset {
         if let existing = assets[url] { return existing }
-        let asset = AVURLAsset(url: url)
+        var options: [String: Any] = [:]
+        if url.host?.contains("tiktok") == true {
+            // TikTok's video server refuses requests without the page's cookies and a TikTok Referer.
+            options[AVURLAssetHTTPCookiesKey] = TikTokPage.cookies
+            options["AVURLAssetHTTPHeaderFieldsKey"] = TikTokPage.videoHeaders
+        }
+        let asset = AVURLAsset(url: url, options: options)
         assets[url] = asset
         if assets.count > 30, let oldest = assets.keys.first(where: { $0 != url }) { assets[oldest] = nil }
         return asset
@@ -135,6 +145,7 @@ final class VideoResolver {
     // MARK: Lookup
 
     func media(for reel: SavedReel, signedIn: Bool) async -> ReelMedia? {
+        guard reel.platform == .instagram || reel.platform == .tiktok else { return nil }
         let key = key(reel)
         if let saved = stored[key], saved.expires > Date() {
             return saved.kind == "photo" ? .photo(saved.url) : .video(saved.url)
@@ -171,6 +182,12 @@ final class VideoResolver {
     private enum PageResult { case video(URL), photo(URL), nothing }
 
     private func lookUp(_ reel: SavedReel, signedIn: Bool) async -> (ReelMedia, String)? {
+        if reel.platform == .tiktok {
+            // The video file's address from TikTok's public video page (its embed service is blocked in some regions).
+            var page = ReelLink.normalized(reel.url)
+            if !ReelLink.hasPostID(page), let resolved = await ReelMetadataFetcher.resolve(page) { page = resolved }
+            return await TikTokPage.videoURL(for: page).map { (.video($0), "page") }
+        }
         let base = await canonical(reel.url)
         let code = ReelLink.shortcode(in: base)?.code
         let isPhotoPostLink = ReelLink.shortcode(in: base)?.kind == "p"

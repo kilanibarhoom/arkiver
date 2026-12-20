@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct HomeView: View {
+    /// The tab this home screen belongs to: only this app's reels are shown.
+    let platform: Platform
     @EnvironmentObject private var store: ReelStore
     @EnvironmentObject private var session: InstagramSession
     @State private var showingSignIn = false
@@ -17,13 +19,13 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if !store.isShared {
-                        Label("Sharing isn't set up: reels shared from Instagram won't appear here. Check the App Group in Signing & Capabilities.",
+                        Label("Sharing isn't set up: reels shared from other apps won't appear here. Check the App Group in Signing & Capabilities.",
                               systemImage: "exclamationmark.triangle.fill")
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
                     if search.isEmpty {
-                        if store.library.reels.isEmpty { HowToCard() }
+                        if !store.library.reels.contains(where: { $0.platform == platform }) { HowToCard(platform: platform) }
                         categoryGrid
                     } else {
                         searchResults
@@ -32,12 +34,14 @@ struct HomeView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 24)
             }
-            .navigationTitle("Reels")
-            .searchable(text: $search, prompt: "Search notes and captions")
+            .navigationTitle(platform.name)
+            .searchable(text: $search, prompt: "Search \(platform.name) reels")
             .navigationDestination(for: CategoryRoute.self) { route in
-                CategoryReelsView(categoryID: route.id)
+                CategoryReelsView(categoryID: route.id, platform: route.platform)
             }
             .toolbar {
+                // Signing in only matters for Instagram, whose videos the app reads directly.
+                if platform == .instagram {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         if session.isSignedIn {
@@ -52,6 +56,7 @@ struct HomeView: View {
                         Image(systemName: session.isSignedIn ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
                     }
                     .accessibilityLabel("Instagram account")
+                }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -88,8 +93,8 @@ struct HomeView: View {
     private var categoryGrid: some View {
         LazyVGrid(columns: columns, spacing: 14) {
             ForEach(store.categories) { category in
-                NavigationLink(value: CategoryRoute(id: category.id)) {
-                    CategoryCard(categoryID: category.id)
+                NavigationLink(value: CategoryRoute(id: category.id, platform: platform)) {
+                    CategoryCard(categoryID: category.id, platform: platform)
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -97,9 +102,9 @@ struct HomeView: View {
                     Button(role: .destructive) { deletingCategory = category } label: { Label("Delete", systemImage: "trash") }
                 }
             }
-            if store.count(in: nil) > 0 {
-                NavigationLink(value: CategoryRoute(id: nil)) {
-                    CategoryCard(categoryID: nil)
+            if store.count(in: nil, platform: platform) > 0 {
+                NavigationLink(value: CategoryRoute(id: nil, platform: platform)) {
+                    CategoryCard(categoryID: nil, platform: platform)
                 }
                 .buttonStyle(.plain)
             }
@@ -124,6 +129,7 @@ struct HomeView: View {
     private var searchResults: some View {
         let query = search.lowercased()
         let matches = store.library.reels
+            .filter { $0.platform == platform }
             .filter {
                 $0.note.lowercased().contains(query)
                     || ($0.title ?? "").lowercased().contains(query)
@@ -145,19 +151,21 @@ struct HomeView: View {
 
 struct CategoryRoute: Hashable {
     let id: UUID?
+    let platform: Platform
 }
 
 /// A category as a card: a peek at its latest reels on top, icon and name below.
 struct CategoryCard: View {
     @EnvironmentObject private var store: ReelStore
     let categoryID: UUID?
+    let platform: Platform
 
     static let peekHeight: CGFloat = 150
     static let height: CGFloat = peekHeight + 58
 
     var body: some View {
         let style = store.style(for: categoryID)
-        let reels = store.reels(in: categoryID)
+        let reels = store.reels(in: categoryID, platform: platform)
         VStack(spacing: 0) {
             peek(reels: Array(reels.prefix(3)), style: style)
                 .frame(height: Self.peekHeight)
@@ -225,10 +233,11 @@ private struct PeekTile: View {
 }
 
 private struct HowToCard: View {
+    let platform: Platform
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Save your first reel").font(.headline)
-            Label("Open a reel in Instagram", systemImage: "1.circle")
+            Text("Save your first \(platform.name) video").font(.headline)
+            Label("Open a video in \(platform.name)", systemImage: "1.circle")
             Label("Tap Share, then More…, then Reels", systemImage: "2.circle")
             Label("Pick a category. Done!", systemImage: "3.circle")
             Text("Tip: in the share sheet, tap More… → Edit to pin Reels to the front.")
