@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ReelOrganizerApp: App {
+struct ArkiverApp: App {
     @StateObject private var store = ReelStore()
     @StateObject private var session = InstagramSession()
     @Environment(\.scenePhase) private var scenePhase

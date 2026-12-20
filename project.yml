@@ -1,4 +1,4 @@
-name: ReelOrganizer
+name: Arkiver
 options:
   bundleIdPrefix: dev.reelorganizer
   deploymentTarget:
@@ -7,6 +7,8 @@ options:
 settings:
   base:
     # Change these two (and set DEVELOPMENT_TEAM) before running on your own iPhone.
+    # They keep the app's original IDs on purpose: changing them makes iOS treat it as a new app,
+    # leaving the saved library and Instagram sign-in behind.
     APP_BUNDLE_ID: dev.reelorganizer.ReelOrganizer
     APP_GROUP_ID: group.dev.reelorganizer.shared
     DEVELOPMENT_TEAM: Y6PV5YUR7P
@@ -15,21 +17,21 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
 targets:
-  ReelOrganizer:
+  Arkiver:
     type: application
     platform: iOS
     sources:
-      - ReelOrganizer
+      - Arkiver
       - Shared
     entitlements:
-      path: ReelOrganizer/ReelOrganizer.entitlements
+      path: Arkiver/Arkiver.entitlements
       properties:
         com.apple.security.application-groups:
           - $(APP_GROUP_ID)
     info:
-      path: ReelOrganizer/Info.plist
+      path: Arkiver/Info.plist
       properties:
-        CFBundleDisplayName: Reels
+        CFBundleDisplayName: Arkiver
         AppGroupID: $(APP_GROUP_ID)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -55,7 +57,7 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Reels
+        CFBundleDisplayName: Arkiver
         AppGroupID: $(APP_GROUP_ID)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services

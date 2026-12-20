@@ -238,9 +238,9 @@ private struct HowToCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Save your first \(platform.name) video").font(.headline)
             Label("Open a video in \(platform.name)", systemImage: "1.circle")
-            Label("Tap Share, then More…, then Reels", systemImage: "2.circle")
+            Label("Tap Share, then More…, then Arkiver", systemImage: "2.circle")
             Label("Pick a category. Done!", systemImage: "3.circle")
-            Text("Tip: in the share sheet, tap More… → Edit to pin Reels to the front.")
+            Text("Tip: in the share sheet, tap More… → Edit to pin Arkiver to the front.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
