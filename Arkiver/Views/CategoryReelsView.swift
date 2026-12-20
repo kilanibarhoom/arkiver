@@ -174,7 +174,7 @@ struct CategoryReelsView: View {
     private var selectionBar: some View {
         HStack(spacing: 12) {
             Menu {
-                ForEach(store.categories) { category in
+                ForEach(store.categories(for: platform)) { category in
                     Button {
                         for reel in store.reels(in: categoryID, platform: platform) where selected.contains(reel.id) {
                             store.move(reel, to: category.id)
@@ -279,7 +279,7 @@ struct ReelActions: View {
     var body: some View {
         Button(action: onEdit) { Label("Edit note", systemImage: "pencil") }
         Menu {
-            ForEach(store.categories) { category in
+            ForEach(store.categories(for: reel.platform)) { category in
                 Button { store.move(reel, to: category.id) } label: { Label(category.name, systemImage: category.icon) }
                     .disabled(category.id == reel.categoryID)
             }
@@ -357,7 +357,7 @@ struct EditReelView: View {
                 Section("Category") {
                     Picker("Category", selection: $reel.categoryID) {
                         Label("Unsorted", systemImage: CategoryStyle.unsorted.icon).tag(UUID?.none)
-                        ForEach(store.categories) { category in
+                        ForEach(store.categories(for: reel.platform)) { category in
                             Label(category.name, systemImage: category.icon).tag(UUID?.some(category.id))
                         }
                     }

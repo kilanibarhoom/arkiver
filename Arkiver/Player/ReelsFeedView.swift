@@ -343,7 +343,7 @@ private struct ReelPage: View {
     private var sideButtons: some View {
         VStack(spacing: 22) {
             Menu {
-                ForEach(store.categories) { category in
+                ForEach(store.categories(for: current.platform)) { category in
                     Button { store.move(current, to: category.id) } label: { Label(category.name, systemImage: category.icon) }
                         .disabled(category.id == current.categoryID)
                 }

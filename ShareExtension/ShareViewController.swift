@@ -97,8 +97,9 @@ struct ShareView: View {
             }
             .overlay { if let savedTo { SavedBadge(text: savedTo, isDuplicate: savedWasDuplicate) } }
             .sheet(isPresented: $showingNewCategory) {
-                CategoryEditor(title: "New category") { name, icon, color in
-                    let category = store.addCategory(name: name, icon: icon, color: color)
+                let platform = model.url.flatMap { Platform(url: $0) } ?? .instagram
+                CategoryEditor(title: "New \(platform.name) category") { name, icon, color in
+                    let category = store.addCategory(name: name, icon: icon, color: color, platform: platform)
                     if let url = model.url { save(url, to: category) }
                 }
             }
@@ -144,9 +145,9 @@ struct ShareView: View {
                 }
                 TextField("Add a note (optional)", text: $note)
                     .textFieldStyle(.roundedBorder)
-                Text("Pick a category").font(.headline)
+                Text("Pick a \(platform.name) category").font(.headline)
                 CategoryGrid(
-                    categories: store.categories,
+                    categories: store.categories(for: platform),
                     selectedID: store.existingReel(for: url, resolved: model.metadata?.canonicalURL)?.categoryID,
                     onPick: { save(url, to: $0) },
                     onNew: { showingNewCategory = true }

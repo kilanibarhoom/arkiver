@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Save a reel by pasting an Instagram, TikTok, YouTube, Facebook or X link (handy when the share sheet isn't an option).
 struct AddLinkView: View {
+    /// The tab it was opened from: its categories are offered until a link shows which app it is.
+    var defaultPlatform: Platform = .instagram
     @EnvironmentObject private var store: ReelStore
     @Environment(\.dismiss) private var dismiss
     @State private var linkText = ""
@@ -13,8 +15,10 @@ struct AddLinkView: View {
     @State private var duplicateNotice: String?
 
     private var pasted: URL? { ReelLink.firstURL(in: linkText) }
-    /// Only links from the four supported apps can be saved.
+    /// Only links from the supported apps can be saved.
     private var url: URL? { pasted.flatMap { Platform(url: $0) == nil ? nil : $0 } }
+    /// Whose categories to offer: the link's app once there is one, else the tab's.
+    private var platform: Platform { url.flatMap { Platform(url: $0) } ?? defaultPlatform }
 
     var body: some View {
         NavigationStack {
@@ -55,9 +59,9 @@ struct AddLinkView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Category").font(.headline)
+                        Text("\(platform.name) category").font(.headline)
                         CategoryGrid(
-                            categories: store.categories,
+                            categories: store.categories(for: platform),
                             selectedID: categoryID,
                             onPick: { categoryID = $0.id },
                             onNew: { showingNewCategory = true }
@@ -85,9 +89,13 @@ struct AddLinkView: View {
                 Text(duplicateNotice ?? "")
             }
             .sheet(isPresented: $showingNewCategory) {
-                CategoryEditor(title: "New category") { name, icon, color in
-                    categoryID = store.addCategory(name: name, icon: icon, color: color).id
+                CategoryEditor(title: "New \(platform.name) category") { name, icon, color in
+                    categoryID = store.addCategory(name: name, icon: icon, color: color, platform: platform).id
                 }
+            }
+            // A pasted link from another app: drop a category picked from the previous app's list.
+            .onChange(of: platform) { _, newPlatform in
+                if store.category(id: categoryID)?.platform != newPlatform { categoryID = nil }
             }
         }
     }

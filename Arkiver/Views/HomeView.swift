@@ -69,8 +69,8 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showingNewCategory) {
-                CategoryEditor(title: "New category") { name, icon, color in
-                    store.addCategory(name: name, icon: icon, color: color)
+                CategoryEditor(title: "New \(platform.name) category") { name, icon, color in
+                    store.addCategory(name: name, icon: icon, color: color, platform: platform)
                 }
             }
             .sheet(item: $editingCategory) { category in
@@ -83,7 +83,7 @@ struct HomeView: View {
                 }
             }
             .deleteCategoryDialog($deletingCategory)
-            .sheet(isPresented: $showingAddLink) { AddLinkView() }
+            .sheet(isPresented: $showingAddLink) { AddLinkView(defaultPlatform: platform) }
             .sheet(isPresented: $showingSignIn, onDismiss: {
                 Task { await store.fillMissingMetadata(cookies: await session.instagramCookies()) }
             }) { InstagramSignInView() }
@@ -92,7 +92,7 @@ struct HomeView: View {
 
     private var categoryGrid: some View {
         LazyVGrid(columns: columns, spacing: 14) {
-            ForEach(store.categories) { category in
+            ForEach(store.categories(for: platform)) { category in
                 NavigationLink(value: CategoryRoute(id: category.id, platform: platform)) {
                     CategoryCard(categoryID: category.id, platform: platform)
                 }
