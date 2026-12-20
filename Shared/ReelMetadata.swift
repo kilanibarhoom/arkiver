@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 /// Caption and preview image for a saved link.
 struct ReelMetadata {
     var title: String?
+    /// The channel, when the source gives it apart from the title (YouTube).
+    var author: String?
     var thumbnailJPEG: Data?
     /// The reel's real address, when the saved link was a redirect (e.g. instagram.com/share/…).
     var canonicalURL: URL?
@@ -41,6 +43,8 @@ enum ReelMetadataFetcher {
             }
         case .x:
             result = await oEmbed(endpoint: "https://publish.twitter.com/oembed", for: page)
+        case .youtube:
+            result = await youtube(page)
         case .facebook:
             result = await openGraph(page, cookies: [])
         case .instagram:
@@ -148,6 +152,34 @@ enum ReelMetadataFetcher {
         let video = item["video"] as? [String: Any]
         if let cover = (video?["cover"] as? String) ?? (video?["originCover"] as? String), let coverURL = URL(string: cover) {
             result.thumbnailJPEG = await thumbnail(from: coverURL)
+        }
+        return (result.title == nil && result.thumbnailJPEG == nil) ? nil : result
+    }
+
+    /// A YouTube video's title, channel and thumbnail from YouTube's public oEmbed address.
+    private static func youtube(_ page: URL) async -> ReelMetadata? {
+        guard var parts = URLComponents(string: "https://www.youtube.com/oembed") else { return nil }
+        parts.queryItems = [URLQueryItem(name: "format", value: "json"), URLQueryItem(name: "url", value: page.absoluteString)]
+        guard let api = parts.url,
+              let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: api, timeoutInterval: 12)),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        var result = ReelMetadata()
+        result.title = (json["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        result.author = (json["author_name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        // oEmbed's thumbnail is 4:3 with black bars; YouTube also serves 16:9 ones (hq720 isn't there for
+        // every video, and a missing size comes back as a 404 with a placeholder image).
+        var candidates: [URL] = []
+        if let id = ReelLink.post(in: page)?.id {
+            candidates += ["hq720", "mqdefault"].compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/\($0).jpg") }
+        }
+        if let thumb = json["thumbnail_url"] as? String, let thumbURL = URL(string: thumb) { candidates.append(thumbURL) }
+        for candidate in candidates {
+            guard let (data, response) = try? await URLSession.shared.data(from: candidate),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let jpeg = downscaledJPEG(data, maxPixels: 640) else { continue }
+            result.thumbnailJPEG = jpeg
+            break
         }
         return (result.title == nil && result.thumbnailJPEG == nil) ? nil : result
     }

@@ -2,7 +2,7 @@ import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Entry point when you tap Share → Arkiver in Instagram, TikTok, Facebook or X (or Safari with one of their links).
+/// Entry point when you tap Share → Arkiver in Instagram, TikTok, YouTube, Facebook or X (or Safari with one of their links).
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 
@@ -83,10 +83,10 @@ struct ShareView: View {
                     picker(for: url, platform: platform)
                 } else if model.url != nil {
                     ContentUnavailableView("Not a supported link", systemImage: "link.badge.plus",
-                                           description: Text("Only Instagram, TikTok, Facebook and X links can be saved."))
+                                           description: Text("Only Instagram, TikTok, YouTube, Facebook and X links can be saved."))
                 } else {
                     ContentUnavailableView("No link found", systemImage: "link.badge.plus",
-                                           description: Text("Share a video from Instagram, TikTok, Facebook or X to save it."))
+                                           description: Text("Share a video from Instagram, TikTok, YouTube, Facebook or X to save it."))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

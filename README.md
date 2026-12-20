@@ -6,9 +6,9 @@
 
 <p align="center">A short-video organizer for iPhone</p>
 
-Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a category you made, and later watch your saved videos in a full-screen, swipeable player. Each app gets its own tab.
+Share a video from Instagram, TikTok, YouTube, Facebook or X to the app, drop it into a category you made, and later watch your saved videos in a full-screen, swipeable player. Each app gets its own tab.
 
-> **Personal project.** It is not affiliated with or endorsed by Instagram, Meta, TikTok or X, and it is not meant for the App Store. Use it for your own saved videos only.
+> **Personal project.** It is not affiliated with or endorsed by Instagram, Meta, TikTok, YouTube, Google or X, and it is not meant for the App Store. Use it for your own saved videos only.
 
 ## Screenshots
 
@@ -19,19 +19,20 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 
 ## Features
 
-- **One tab per app:** Instagram, TikTok, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
-- **Share-sheet extension:** in any of the four apps tap *Share → Arkiver* and pick a category. The app is recognized from the link, and the video lands in its tab.
+- **One tab per app:** Instagram, TikTok, YouTube, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
+- **Share-sheet extension:** in any of the five apps tap *Share → Arkiver* and pick a category. The app is recognized from the link, and the video lands in its tab.
 - **Categories:** a card grid with a thumbnail peek, SF Symbol icons and colors, search, edit, delete, multi-select and move.
 - **Player:** full-screen vertical paging. Instagram and TikTok videos play natively with autoplay and looping; Facebook and X videos play full screen through each app's embed player, and X text posts show as a card.
+- **YouTube:** saved videos are listed as full-width rows (thumbnail, title, channel). Tapping one opens it in the YouTube app.
 - **Fast loading:** resolved video links are cached on disk until they expire, the working lookup route is remembered per reel, and a category is prefetched when you open it.
 - **In-app Instagram sign-in:** some reels only expose their video to a signed-in session. You sign in on Instagram's own web page inside the app, and the app never handles your password.
-- **No duplicates:** every link shape of a post (`/reels/` vs `/p/`, `twitter.com` vs `x.com`, `m.tiktok.com/v/…`, short `vm.tiktok.com` / `fb.watch` / `/share/` links) is matched to one saved copy. Saving a post again shows a duplicate notice and, if you picked another category, moves it instead of copying it.
+- **No duplicates:** every link shape of a post (`/reels/` vs `/p/`, `twitter.com` vs `x.com`, `youtu.be/…` vs `youtube.com/watch?v=…`, `m.tiktok.com/v/…`, short `vm.tiktok.com` / `fb.watch` / `/share/` links) is matched to one saved copy. Saving a post again shows a duplicate notice and, if you picked another category, moves it instead of copying it.
 
 ## App icon
 
-| Light and dark mode | Tinted |
-|:---:|:---:|
-| <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="120" alt="Arkiver icon for light and dark mode"> | <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted.png" width="120" alt="Arkiver icon for the tinted home screen"> |
+| Light mode | Dark mode | Tinted |
+|:---:|:---:|:---:|
+| <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="120" alt="Arkiver icon for light mode"> | <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark.png" width="120" alt="Arkiver icon for dark mode"> | <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted.png" width="120" alt="Arkiver icon for the tinted home screen"> |
 
 The tinted version is grayscale on black; iOS colors it with the tint chosen on the home screen.
 

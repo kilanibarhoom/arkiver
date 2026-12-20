@@ -51,6 +51,8 @@ struct SavedReel: Identifiable, Codable, Hashable {
     var title: String?
     /// True once a thumbnail has been saved for this reel.
     var hasThumbnail: Bool?
+    /// The channel or account that posted it, when known separately from the title (YouTube).
+    var author: String?
 
     /// Which app the link is from. Older saves are all Instagram.
     var platform: Platform { Platform(url: url) ?? .instagram }
@@ -81,7 +83,7 @@ struct Library: Codable {
 
 /// The apps reels can be saved from. Each gets its own tab.
 enum Platform: String, CaseIterable, Identifiable, Codable {
-    case instagram, tiktok, facebook, x
+    case instagram, tiktok, youtube, facebook, x
 
     var id: String { rawValue }
 
@@ -89,6 +91,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .instagram: "Instagram"
         case .tiktok: "TikTok"
+        case .youtube: "YouTube"
         case .facebook: "Facebook"
         case .x: "X"
         }
@@ -105,6 +108,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         }
         if matches(["instagram.com"]) { self = .instagram }
         else if matches(["tiktok.com"]) { self = .tiktok }
+        else if matches(["youtube.com", "youtu.be", "youtube-nocookie.com"]) { self = .youtube }
         else if matches(["facebook.com", "fb.watch", "fb.com"]) { self = .facebook }
         else if matches(["x.com", "twitter.com"]) { self = .x }
         else { return nil }
@@ -134,11 +138,12 @@ enum ReelLink {
         return nil
     }
 
-    /// The numeric video or post ID in a TikTok, Facebook or X link, with the clean link built from it.
+    /// The video or post ID in a TikTok, YouTube, Facebook or X link, with the clean link built from it.
     /// nil for short links (vm.tiktok.com/…, fb.watch/…, facebook.com/share/…) until they're resolved.
     static func post(in url: URL) -> (id: String, clean: URL)? {
         guard let platform = Platform(url: url), platform != .instagram else { return nil }
         let parts = url.pathComponents.filter { $0 != "/" }
+        if platform == .youtube { return youtubeVideo(in: url, parts: parts) }
         // X's earliest posts have short IDs (/jack/status/20); TikTok and Facebook IDs are long.
         let minDigits = platform == .x ? 1 : 5
         func number(after keys: [String]) -> (index: Int, id: String)? {
@@ -178,10 +183,32 @@ enum ReelLink {
                id.count >= 5, id.allSatisfy(\.isNumber) {
                 return (id, URL(string: "https://www.facebook.com/watch/?v=\(id)")!)
             }
-        case .instagram:
+        case .instagram, .youtube:
             break
         }
         return nil
+    }
+
+    /// A YouTube video's 11-character ID from youtu.be/ID, /watch?v=ID, /shorts/ID, /live/ID or /embed/ID.
+    /// Shorts keep their /shorts/ link so they open in YouTube's Shorts player; the rest become /watch?v=ID.
+    private static func youtubeVideo(in url: URL, parts: [String]) -> (id: String, clean: URL)? {
+        func isVideoID(_ text: String) -> Bool {
+            text.count == 11 && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+        }
+        let host = url.host?.lowercased() ?? ""
+        var id: String?
+        var isShort = false
+        if host == "youtu.be" || host.hasSuffix(".youtu.be") {
+            id = parts.first
+        } else if let v = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value {
+            id = v
+        } else if let index = parts.firstIndex(where: { ["shorts", "live", "embed", "v"].contains($0) }), index + 1 < parts.count {
+            id = parts[index + 1]
+            isShort = parts[index] == "shorts"
+        }
+        guard let id, isVideoID(id) else { return nil }
+        let clean = isShort ? "https://www.youtube.com/shorts/\(id)" : "https://www.youtube.com/watch?v=\(id)"
+        return (id, URL(string: clean)!)
     }
 
     /// True when the link names one specific post (rather than a short link that still has to be followed).
@@ -229,8 +256,8 @@ enum ReelLink {
                 URLQueryItem(name: "autoplay", value: "true"),
             ]
             return parts.url
-        case .instagram:
-            return nil
+        case .instagram, .youtube:
+            return nil  // Instagram plays natively; YouTube opens in the YouTube app
         }
     }
 

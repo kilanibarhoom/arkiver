@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// One category's reels as a grid of thumbnails, like Instagram's Saved tab.
+/// YouTube videos are listed as full-width rows instead, and open in YouTube when tapped.
 struct CategoryReelsView: View {
     @EnvironmentObject private var store: ReelStore
     @EnvironmentObject private var session: InstagramSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let categoryID: UUID?
     let platform: Platform
     @State private var playing: SavedReel?
@@ -29,20 +31,40 @@ struct CategoryReelsView: View {
                 )
                 .padding(.top, 80)
             }
-            LazyVGrid(columns: columns, spacing: 3) {
-                ForEach(reels) { reel in
-                    Button { tap(reel) } label: {
-                        ReelTile(reel: reel)
-                            .overlay(alignment: .topLeading) {
-                                if selecting { SelectionMark(isOn: selected.contains(reel.id)) }
+            if platform == .youtube {
+                LazyVStack(spacing: 0) {
+                    ForEach(reels) { reel in
+                        Button { tap(reel) } label: {
+                            HStack(spacing: 0) {
+                                if selecting {
+                                    SelectionMark(isOn: selected.contains(reel.id)).padding(.leading, 8)
+                                }
+                                YouTubeRow(reel: reel)
                             }
                             .opacity(selecting && !selected.contains(reel.id) ? 0.75 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { ReelActions(reel: reel, onEdit: { editingReel = reel }) }
+                        Divider().padding(.leading, 16)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu { ReelActions(reel: reel, onEdit: { editingReel = reel }) }
                 }
+                .padding(.bottom, 100)
+            } else {
+                LazyVGrid(columns: columns, spacing: 3) {
+                    ForEach(reels) { reel in
+                        Button { tap(reel) } label: {
+                            ReelTile(reel: reel)
+                                .overlay(alignment: .topLeading) {
+                                    if selecting { SelectionMark(isOn: selected.contains(reel.id)) }
+                                }
+                                .opacity(selecting && !selected.contains(reel.id) ? 0.75 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { ReelActions(reel: reel, onEdit: { editingReel = reel }) }
+                    }
+                }
+                .padding(.bottom, 100)
             }
-            .padding(.bottom, 100)
         }
         .refreshable { await refresh() }
         .navigationBarTitleDisplayMode(.inline)
@@ -115,7 +137,11 @@ struct CategoryReelsView: View {
     }
 
     private func tap(_ reel: SavedReel) {
-        guard selecting else { playing = reel; return }
+        guard selecting else {
+            // YouTube videos aren't played here: they open in the YouTube app (or the website).
+            if reel.platform == .youtube { openURL(reel.url) } else { playing = reel }
+            return
+        }
         if selected.contains(reel.id) { selected.remove(reel.id) } else { selected.insert(reel.id) }
     }
 
@@ -270,13 +296,14 @@ struct ReelActions: View {
 struct ReelRow: View {
     @EnvironmentObject private var store: ReelStore
     @EnvironmentObject private var session: InstagramSession
+    @Environment(\.openURL) private var openURL
     let reel: SavedReel
     let showCategory: Bool
     @State private var playing = false
     @State private var editing = false
 
     var body: some View {
-        Button { playing = true } label: {
+        Button { if reel.platform == .youtube { openURL(reel.url) } else { playing = true } } label: {
             HStack(spacing: 12) {
                 Color(.secondarySystemBackground)
                     .frame(width: 48, height: 64)
@@ -354,5 +381,45 @@ struct EditReelView: View {
                 }
             }
         }
+    }
+}
+
+/// A saved YouTube video as one full-width row: thumbnail, title, channel and a hint that it opens in YouTube.
+struct YouTubeRow: View {
+    @EnvironmentObject private var store: ReelStore
+    let reel: SavedReel
+
+    var body: some View {
+        let current = store.library.reels.first { $0.id == reel.id } ?? reel
+        HStack(alignment: .top, spacing: 12) {
+            Color(.secondarySystemBackground)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(width: 150)
+                .overlay { ReelThumbnail(reel: current) }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.displayTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                if let author = current.author {
+                    Text(author)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Label("Opens in YouTube", systemImage: "arrow.up.forward.app")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens in YouTube")
+        .accessibilityAddTraits(.isButton)
     }
 }

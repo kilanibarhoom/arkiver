@@ -5,6 +5,7 @@ extension Platform {
     var tint: Color {
         switch self {
         case .instagram: Color(red: 0.88, green: 0.19, blue: 0.42)
+        case .youtube: Color(red: 1.0, green: 0.0, blue: 0.0)
         case .facebook: Color(red: 0.03, green: 0.40, blue: 1.0)
         case .tiktok, .x: .primary
         }

@@ -60,6 +60,7 @@ final class ReelStore: ObservableObject {
         reload()
         guard let index = library.reels.firstIndex(where: { $0.id == reelID }) else { return }
         if let title = metadata.title { library.reels[index].title = title }
+        if let author = metadata.author { library.reels[index].author = author }
         if let canonical = metadata.canonicalURL { library.reels[index].url = canonical }
         if let jpeg = metadata.thumbnailJPEG {
             let file = thumbnailsDir.appendingPathComponent("\(reelID.uuidString).jpg")

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Save a reel by pasting an Instagram, TikTok, Facebook or X link (handy when the share sheet isn't an option).
+/// Save a reel by pasting an Instagram, TikTok, YouTube, Facebook or X link (handy when the share sheet isn't an option).
 struct AddLinkView: View {
     @EnvironmentObject private var store: ReelStore
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +23,7 @@ struct AddLinkView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Link").font(.headline)
                         HStack {
-                            TextField("Instagram, TikTok, Facebook or X link", text: $linkText)
+                            TextField("Instagram, TikTok, YouTube, Facebook or X link", text: $linkText)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
@@ -37,7 +37,7 @@ struct AddLinkView: View {
                             Label("Goes to the \(platform.name) tab", systemImage: "checkmark.circle")
                                 .font(.footnote).foregroundStyle(.secondary)
                         } else if pasted != nil {
-                            Text("Only Instagram, TikTok, Facebook and X links can be saved.")
+                            Text("Only Instagram, TikTok, YouTube, Facebook and X links can be saved.")
                                 .font(.footnote).foregroundStyle(.orange)
                         }
                         if let url, let existing = store.existingReel(for: url) {
