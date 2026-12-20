@@ -64,7 +64,6 @@ xcrun devicectl device install app --device <YOUR_DEVICE_UDID> \
 
 - Depends on Instagram's page structure, which can change without notice.
 - Some reels only play when signed in.
-- The app icon imitates Instagram's logo, so the app would not pass App Store review.
 
 ## License
 
