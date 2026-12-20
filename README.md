@@ -10,6 +10,13 @@ Share a video from Instagram, TikTok, Facebook or X to the app, drop it into a c
 
 > **Personal project.** It is not affiliated with or endorsed by Instagram, Meta, TikTok or X, and it is not meant for the App Store. Use it for your own saved videos only.
 
+## Screenshots
+
+| Home | Category | Player | Add link |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.jpg" width="200" alt="Home screen: category cards with thumbnail previews and the Instagram, TikTok, Facebook and X tabs"> | <img src="docs/screenshots/category.jpg" width="200" alt="A category's saved reels as a thumbnail grid"> | <img src="docs/screenshots/player.jpg" width="200" alt="Full-screen player with caption, category and side buttons"> | <img src="docs/screenshots/add-link.jpg" width="200" alt="Add link screen detecting a TikTok link and warning that it is already saved"> |
+| One tab per app, categories with a peek at their latest reels | Everything saved in a category | Full-screen, swipeable player | Each link goes to its app's tab, and duplicates are caught |
+
 ## Features
 
 - **One tab per app:** Instagram, TikTok, Facebook and X, shown as logos. Categories are shared; each tab shows only its app's videos.
