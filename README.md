@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Arkiver/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="128" alt="Arkiver app icon">
+  <img src="docs/icon.png" width="160" alt="Arkiver icon: a film strip with a play button and a download arrow">
 </p>
 
 <h1 align="center">Arkiver</h1>
